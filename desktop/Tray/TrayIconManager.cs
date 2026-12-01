@@ -106,6 +106,8 @@ public sealed class TrayIconManager : IDisposable
         _notifyIcon.Text = tooltip;
     }
 
+    public void SetAppIcon(Icon icon) => _notifyIcon.Icon = icon;
+
     public void ShowBalloon(string title, string message, ToolTipIcon icon = ToolTipIcon.Info)
     {
         try

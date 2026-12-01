@@ -9,7 +9,7 @@
     <ApplicationIcon>Assets\notka.ico</ApplicationIcon>
     <AssemblyName>Notka</AssemblyName>
     <RootNamespace>Notka.Desktop</RootNamespace>
-    <Version>1.4.1</Version>
+    <Version>1.4.2</Version>
     <Authors>crxwov, leksik</Authors>
     <Company>Notka</Company>
     <Product>Notka Music Player</Product>
@@ -37,6 +37,7 @@
       <CopyToPublishDirectory>Always</CopyToPublishDirectory>
     </Content>
     <EmbeddedResource Include="Assets\notka.ico" />
+    <EmbeddedResource Include="Assets\AppIcons\*.ico" />
     <EmbeddedResource Include="Bridge\notka-bridge.js" />
   </ItemGroup>
 

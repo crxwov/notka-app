@@ -36,6 +36,9 @@ public sealed class MainForm : Form
     private readonly WebView2 _webView;
     private readonly SmtcManager _smtc;
     private readonly TrayIconManager _tray;
+    private readonly Icon _defaultAppIcon;
+    private Icon? _alternateAppIcon;
+    private const string AppIconResourcePrefix = "Notka.Desktop.Assets.AppIcons.";
     private readonly DiscordRpcManager _discordRpc;
     private readonly CoverCache _coverCache;
     private readonly AppUpdater _updater;
@@ -63,7 +66,8 @@ public sealed class MainForm : Form
     {
         // Window appearance
         Text = "Notka";
-        Icon = LoadApplicationIcon();
+        _defaultAppIcon = LoadApplicationIcon();
+        Icon = _defaultAppIcon;
         BackColor = Color.FromArgb(19, 8, 15);
         ForeColor = Color.White;
         StartPosition = FormStartPosition.CenterScreen;
@@ -394,6 +398,32 @@ public sealed class MainForm : Form
         }
     }
 
+    private static string[] GetAppIconIds()
+    {
+        return ["standard", .. typeof(MainForm).Assembly.GetManifestResourceNames()
+            .Where(name => name.StartsWith(AppIconResourcePrefix, StringComparison.Ordinal) &&
+                           name.EndsWith(".ico", StringComparison.Ordinal))
+            .Select(name => name[AppIconResourcePrefix.Length..^4])];
+    }
+
+    private bool ApplyAppIcon(string id)
+    {
+        if (!GetAppIconIds().Contains(id, StringComparer.Ordinal)) return false;
+        Icon? replacement = null;
+        if (id != "standard")
+        {
+            using var stream = typeof(MainForm).Assembly.GetManifestResourceStream(AppIconResourcePrefix + id + ".ico");
+            if (stream == null) return false;
+            using var loaded = new Icon(stream);
+            replacement = (Icon)loaded.Clone();
+        }
+        Icon = replacement ?? _defaultAppIcon;
+        _tray.SetAppIcon(Icon);
+        _alternateAppIcon?.Dispose();
+        _alternateAppIcon = replacement;
+        return true;
+    }
+
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         try
@@ -403,6 +433,27 @@ public sealed class MainForm : Form
 
             if (!root.TryGetProperty("type", out var typeProp)) return;
             string? type = typeProp.GetString();
+
+            if (type is "app_icon_list" or "app_icon_apply")
+            {
+                if (!Uri.TryCreate(e.Source, UriKind.Absolute, out var from) ||
+                    from.Scheme != "https" || from.Host != "notka.site" || !from.IsDefaultPort ||
+                    from.AbsolutePath != "/app/" ||
+                    !root.TryGetProperty("requestId", out var request) || !request.TryGetInt32(out int requestId))
+                    return;
+
+                object result = type == "app_icon_list"
+                    ? GetAppIconIds()
+                    : root.TryGetProperty("id", out var iconId) && iconId.ValueKind == JsonValueKind.String &&
+                      ApplyAppIcon(iconId.GetString() ?? "");
+                _webView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "app_icon_result",
+                    requestId,
+                    result
+                }));
+                return;
+            }
 
             if (type == "metadata")
             {
@@ -653,6 +704,7 @@ public sealed class MainForm : Form
         _discordRpc.Dispose();
         _smtc.Dispose();
         _tray.Dispose();
+        _alternateAppIcon?.Dispose();
         base.OnFormClosing(e);
     }
 

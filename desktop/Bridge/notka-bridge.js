@@ -19,6 +19,24 @@
     }
   };
 
+  let appIconRequestId = 0;
+  const appIconRequests = new Map();
+  window.chrome?.webview?.addEventListener('message', ({ data }) => {
+    if (data?.type !== 'app_icon_result') return;
+    appIconRequests.get(data.requestId)?.(data.result);
+  });
+  const requestAppIcon = (type, id) => new Promise(resolve => {
+    const requestId = ++appIconRequestId;
+    const finish = (result) => {
+      clearTimeout(timeout);
+      appIconRequests.delete(requestId);
+      resolve(result);
+    };
+    const timeout = setTimeout(() => finish(null), 3000);
+    appIconRequests.set(requestId, finish);
+    postToHost({ type, id, requestId });
+  });
+
   postToHost({ type: 'bridge_init', url: window.location.href });
 
   // Suppress legacy guest modals in web app: miniapp handles native #login-modal cleanly
@@ -124,6 +142,8 @@
     get user() { return activeSession?.user || null; },
     version: '1.4.0',
     postMessage: postToHost,
+    listAppIcons: () => requestAppIcon('app_icon_list'),
+    applyAppIcon: (id) => requestAppIcon('app_icon_apply', id),
     openExternal: (url) => postToHost({ type: 'open_external', url }),
     checkForUpdates: () => postToHost({ type: 'update_check' }),
     showLogin: () => {

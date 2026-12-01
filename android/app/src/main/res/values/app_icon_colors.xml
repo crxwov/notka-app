@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_notka_porcelain_bg">#E7E1D6</color>
+    <color name="ic_notka_chrome_bg">#22252A</color>
+    <color name="ic_notka_vinyl_bg">#292725</color>
+    <color name="ic_notka_blueprint_bg">#263D50</color>
+    <color name="ic_notka_terracotta_bg">#B36E58</color>
+    <color name="ic_notka_frost_bg">#8199AA</color>
+    <color name="ic_notka_editorial_bg">#DBD6C9</color>
+    <color name="ic_notka_moss_bg">#303A32</color>
+    <color name="ic_notka_winter_bg">#344C60</color>
+    <color name="ic_notka_new_year_bg">#203D35</color>
+    <color name="ic_notka_holiday_pink_bg">#321C2A</color>
+</resources>

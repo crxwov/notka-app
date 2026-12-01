@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="space.notka.app"
-    android:versionCode="37"
-    android:versionName="2.6.5">
+    android:versionCode="38"
+    android:versionName="2.6.6">
 
     <uses-sdk
         android:minSdkVersion="24"
@@ -41,13 +41,151 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- New icon aliases use LauncherIcon_<id>, target MainActivity, and default to disabled. -->
+        <activity-alias
+            android:name=".LauncherIcon_standard"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
+        <activity-alias
+            android:name=".LauncherIcon_porcelain"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_notka_porcelain"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherIcon_chrome"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_notka_chrome"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherIcon_vinyl"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_notka_vinyl"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherIcon_blueprint"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_notka_blueprint"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherIcon_terracotta"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_notka_terracotta"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherIcon_frost"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_notka_frost"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherIcon_editorial"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_notka_editorial"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherIcon_moss"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_notka_moss"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherIcon_winter"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_notka_winter"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherIcon_new_year"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_notka_new_year"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherIcon_holiday_pink"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_notka_holiday_pink"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <service
             android:name=".MediaPlaybackService"
             android:exported="false"
