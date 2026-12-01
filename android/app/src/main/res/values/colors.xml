@@ -3,4 +3,5 @@
     <color name="bg_dark">#13080F</color>
     <color name="accent_core">#FFE9DF</color>
     <color name="accent_warm">#FFA6B8</color>
+    <color name="ic_launcher_background">#1B0B16</color>
 </resources>
