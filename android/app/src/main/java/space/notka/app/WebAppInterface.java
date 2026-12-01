@@ -1,8 +1,11 @@
 package space.notka.app;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.VibrationEffect;
@@ -10,6 +13,11 @@ import android.os.Vibrator;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+
+import org.json.JSONArray;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class WebAppInterface {
     private static final String TAG = "NotkaWebAppInterface";
@@ -19,7 +27,7 @@ public class WebAppInterface {
 
     public static final String DEFAULT_APP_URL = "https://notka.site/app/?source=android";
     public static final String DEFAULT_API_URL = "https://notka.site";
-    public static final String APP_VERSION = "2.6.3";
+    public static final String APP_VERSION = "2.6.6";
 
     private final MainActivity activity;
     private final WebView webView;
@@ -31,6 +39,79 @@ public class WebAppInterface {
         this.webView = webView;
         this.vibrator = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
         this.prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    private List<ComponentName> launcherIcons() throws PackageManager.NameNotFoundException {
+        PackageManager manager = activity.getPackageManager();
+        String packageName = activity.getPackageName();
+        String prefix = packageName + ".LauncherIcon_";
+        List<ComponentName> icons = new ArrayList<>();
+        ActivityInfo[] activities = manager.getPackageInfo(packageName,
+            PackageManager.GET_ACTIVITIES | PackageManager.MATCH_DISABLED_COMPONENTS).activities;
+        if (activities == null) return icons;
+        for (ActivityInfo info : activities) {
+            if (MainActivity.class.getName().equals(info.targetActivity) && info.name.startsWith(prefix)) {
+                icons.add(new ComponentName(packageName, info.name));
+            }
+        }
+        return icons;
+    }
+
+    private String launcherIconId(ComponentName icon) {
+        return icon.getClassName().substring((activity.getPackageName() + ".LauncherIcon_").length());
+    }
+
+    @JavascriptInterface
+    public String listAppIcons() {
+        JSONArray ids = new JSONArray();
+        try {
+            for (ComponentName icon : launcherIcons()) ids.put(launcherIconId(icon));
+        } catch (PackageManager.NameNotFoundException e) {
+            Log.w(TAG, "Launcher entries unavailable", e);
+        }
+        return ids.toString();
+    }
+
+    @JavascriptInterface
+    public synchronized boolean applyAppIcon(String id) {
+        PackageManager manager = activity.getPackageManager();
+        int flags = PackageManager.DONT_KILL_APP;
+        try {
+            List<ComponentName> icons = launcherIcons();
+            ComponentName requested = null;
+            List<ComponentName> oldIcons = new ArrayList<>();
+            for (ComponentName icon : icons) {
+                if (launcherIconId(icon).equals(id)) requested = icon;
+                int state = manager.getComponentEnabledSetting(icon);
+                boolean enabled = state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                    (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && launcherIconId(icon).equals("standard"));
+                if (enabled) oldIcons.add(icon);
+            }
+            if (requested == null) return false;
+            if (oldIcons.size() == 1 && oldIcons.contains(requested)) return true;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                List<PackageManager.ComponentEnabledSetting> changes = new ArrayList<>();
+                changes.add(new PackageManager.ComponentEnabledSetting(
+                    requested, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, flags));
+                for (ComponentName icon : oldIcons) {
+                    if (!icon.equals(requested)) changes.add(new PackageManager.ComponentEnabledSetting(
+                        icon, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, flags));
+                }
+                manager.setComponentEnabledSettings(changes);
+            } else {
+                // Keep a working launcher entry if the second operation fails.
+                manager.setComponentEnabledSetting(requested, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, flags);
+                for (ComponentName icon : oldIcons) {
+                    if (!icon.equals(requested)) manager.setComponentEnabledSetting(
+                        icon, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, flags);
+                }
+            }
+            return true;
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+            Log.w(TAG, "Unable to update launcher icon", e);
+            return false;
+        }
     }
 
     @JavascriptInterface
