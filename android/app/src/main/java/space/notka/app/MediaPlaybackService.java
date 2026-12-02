@@ -21,7 +21,9 @@ import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.util.Log;
 
@@ -47,6 +49,7 @@ public class MediaPlaybackService extends Service {
     public static final String EXTRA_DURATION_MS = "extra_duration_ms";
     public static final String EXTRA_POSITION_MS = "extra_position_ms";
 
+    private long artworkRequestId;
     private MediaSession mediaSession;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
@@ -56,6 +59,7 @@ public class MediaPlaybackService extends Service {
     private String currentAlbum = "";
     private String currentArtworkUrl = "";
     private Bitmap currentArtworkBitmap = null;
+    private final Handler artworkHandler = new Handler(Looper.getMainLooper());
     private boolean isPlaying = false;
     private long currentDurationMs = -1L;
     private long currentPositionMs = PlaybackState.PLAYBACK_POSITION_UNKNOWN;
@@ -228,11 +232,13 @@ public class MediaPlaybackService extends Service {
 
                 updateLocks(isPlaying);
 
-                if (newArtwork != null && !newArtwork.equals(currentArtworkUrl)) {
-                    currentArtworkUrl = newArtwork;
+                String artworkUrl = newArtwork != null ? newArtwork : "";
+                if (!artworkUrl.equals(currentArtworkUrl)) {
+                    currentArtworkUrl = artworkUrl;
                     currentArtworkBitmap = null;
-                    fetchArtworkAsync(newArtwork);
+                    fetchArtworkAsync(artworkUrl);
                 }
+                updateSessionMetadata();
                 updateNotificationAndSession();
             } else if (ACTION_UPDATE_STATE.equals(action)) {
                 isPlaying = intent.getBooleanExtra(EXTRA_IS_PLAYING, false);
@@ -247,6 +253,7 @@ public class MediaPlaybackService extends Service {
                 currentPositionMs = posMs;
                 isPlaying = playing;
                 if (durationChanged) {
+                    updateSessionMetadata();
                     updateNotificationAndSession();
                 } else {
                     updatePlaybackStateOnly();
@@ -261,8 +268,8 @@ public class MediaPlaybackService extends Service {
     }
 
     private void fetchArtworkAsync(String urlStr) {
-        if (urlStr == null || urlStr.trim().isEmpty()) {
-            currentArtworkBitmap = null;
+        long requestId = ++artworkRequestId;
+        if (urlStr.trim().isEmpty()) {
             return;
         }
 
@@ -270,10 +277,21 @@ public class MediaPlaybackService extends Service {
             try {
                 CoverCache cache = CoverCache.getInstance();
                 byte[] bytes = cache != null ? cache.getCoverBytes(urlStr, true) : null;
-                if (bytes != null && bytes.length > 0) {
-                    currentArtworkBitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                    updateNotificationAndSession();
+                if (bytes == null || bytes.length == 0) {
+                    return;
                 }
+                Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bitmap == null) {
+                    return;
+                }
+                artworkHandler.post(() -> {
+                    if (mediaSession == null || requestId != artworkRequestId) {
+                        return;
+                    }
+                    currentArtworkBitmap = bitmap;
+                    updateSessionMetadata();
+                    updateNotificationAndSession();
+                });
             } catch (Exception e) {
                 Log.d(TAG, "Failed to load album artwork via CoverCache: " + e.getMessage());
             }
@@ -304,9 +322,7 @@ public class MediaPlaybackService extends Service {
         mediaSession.setPlaybackState(state);
     }
 
-    private void updateNotificationAndSession() {
-        updatePlaybackStateOnly();
-
+    private void updateSessionMetadata() {
         MediaMetadata.Builder metaBuilder = new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, currentTitle)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, currentArtist)
@@ -315,9 +331,15 @@ public class MediaPlaybackService extends Service {
             metaBuilder.putLong(MediaMetadata.METADATA_KEY_DURATION, currentDurationMs);
         }
         if (currentArtworkBitmap != null) {
-            metaBuilder.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, currentArtworkBitmap);
+            metaBuilder.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, currentArtworkBitmap)
+                    .putBitmap(MediaMetadata.METADATA_KEY_ART, currentArtworkBitmap)
+                    .putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, currentArtworkBitmap);
         }
         mediaSession.setMetadata(metaBuilder.build());
+    }
+
+    private void updateNotificationAndSession() {
+        updatePlaybackStateOnly();
 
         Notification notification = buildNotification();
         try {
@@ -389,6 +411,7 @@ public class MediaPlaybackService extends Service {
 
     @Override
     public void onDestroy() {
+        artworkRequestId++;
         updateLocks(false);
         if (mediaSession != null) {
             mediaSession.setActive(false);

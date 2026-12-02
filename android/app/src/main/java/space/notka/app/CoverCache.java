@@ -12,6 +12,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
@@ -83,16 +84,27 @@ public class CoverCache {
         return urlStr;
     }
 
+    private static boolean isNotkaImageProxy(String urlStr) {
+        try {
+            URI uri = URI.create(urlStr);
+            String host = uri.getHost();
+            if (!"notka.site".equalsIgnoreCase(host) && !"notka.duckdns.org".equalsIgnoreCase(host)) {
+                return false;
+            }
+            String path = uri.getPath();
+            return "/art.jpg".equals(path) || "/img.jpg".equals(path) || "/img".equals(path);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     public static String toFetchableUrl(String urlStr) {
         if (urlStr == null || urlStr.trim().isEmpty()) return null;
         String lower = urlStr.toLowerCase();
 
-        // If it's already an /img?u= proxy URL, use it directly (rewriting legacy host if needed)
-        if (urlStr.contains("/img?u=")) {
-            if (urlStr.contains("notka.duckdns.org")) {
-                return urlStr.replace("notka.duckdns.org", "notka.site");
-            }
-            return urlStr;
+        // Keep first-party image proxy URLs direct so the proxy is not nested inside another request.
+        if (isNotkaImageProxy(urlStr)) {
+            return urlStr.replaceFirst("(?i)^https?://notka\\.duckdns\\.org(?=/)", WebAppInterface.DEFAULT_API_URL);
         }
 
         // If it's an /artwork?url= proxy URL, convert to working /img?u= proxy
@@ -127,7 +139,7 @@ public class CoverCache {
         String lower = url.toLowerCase();
 
         // Image proxy endpoints from web app
-        if (lower.contains("/img?u=") || lower.contains("/artwork?url=") || lower.contains("/artwork")) {
+        if (isNotkaImageProxy(url) || lower.contains("/artwork?url=") || lower.contains("/artwork")) {
             return true;
         }
 
