@@ -34,7 +34,7 @@
 
 ### Требования
 - Windows 10 (билд 19041+) или Windows 11.
-- .NET 10 SDK (установлен в системе или в `D:\DeyttConnectBuild\dotnet`).
+- .NET 10 SDK, доступный через `PATH`.
 - Microsoft Edge WebView2 Runtime (входит в состав Windows 10/11 по умолчанию).
 
 ### Сборка установщика Windows (MSI):
@@ -46,6 +46,8 @@ powershell -ExecutionPolicy Bypass -File desktop/build-msi.ps1
 - Создаёт ярлыки в меню «Пуск» и на Рабочем столе с официальной иконкой Notka;
 - Содержит self-contained сжатую сборку, не требующую отдельной установки .NET SDK у пользователя;
 - Поддерживает тихую установку через `msiexec /i Notka-Setup.msi /qn` и корректное удаление.
+
+Выбранная иконка меняется в окне, трее и ярлыках профиля Windows. Общий ярлык, который создаёт MSI, использует стандартную иконку.
 
 ### Быстрая сборка portable-версии:
 ```powershell
