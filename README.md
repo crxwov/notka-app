@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://notka.site/app/releases/notka.apk"><strong>Скачать для Android</strong></a>
+  <a href="https://github.com/crxwov/notka-app/releases/latest/download/notka.apk"><strong>Скачать для Android</strong></a>
   ·
-  <a href="https://notka.site/app/releases/Notka-Setup.msi"><strong>Скачать для Windows</strong></a>
+  <a href="https://github.com/crxwov/notka-app/releases/latest/download/Notka-Setup.msi"><strong>Скачать для Windows</strong></a>
   ·
   <a href="https://notka.site/app/">Открыть в браузере</a>
 </p>

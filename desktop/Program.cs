@@ -58,16 +58,7 @@ internal static class Program
                     if (mainForm.IsDisposed) break;
                     try
                     {
-                        mainForm.BeginInvoke(() =>
-                        {
-                            if (mainForm.WindowState == FormWindowState.Minimized)
-                            {
-                                mainForm.WindowState = FormWindowState.Normal;
-                            }
-                            mainForm.Show();
-                            mainForm.Activate();
-                            mainForm.BringToFront();
-                        });
+                        mainForm.BeginInvoke(mainForm.RestoreWindow);
                     }
                     catch { break; }
                 }

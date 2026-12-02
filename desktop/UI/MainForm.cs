@@ -20,6 +20,7 @@ namespace Notka.Desktop.UI;
 public sealed class MainForm : Form
 {
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+    private const int WM_GETICON = 0x7F;
     private const int WM_SETICON = 0x80;
     private const int ICON_SMALL = 0;
     private const int ICON_BIG = 1;
@@ -38,6 +39,7 @@ public sealed class MainForm : Form
     private readonly TrayIconManager _tray;
     private readonly Icon _defaultAppIcon;
     private Icon? _alternateAppIcon;
+    private string? _taskbarIconPath;
     private const string AppIconResourcePrefix = "Notka.Desktop.Assets.AppIcons.";
     private readonly DiscordRpcManager _discordRpc;
     private readonly CoverCache _coverCache;
@@ -139,11 +141,47 @@ public sealed class MainForm : Form
         {
             try
             {
-                SendMessage(Handle, WM_SETICON, (IntPtr)ICON_SMALL, Icon.Handle);
-                SendMessage(Handle, WM_SETICON, (IntPtr)ICON_BIG, Icon.Handle);
+                SetWindowIcons(Icon);
             }
             catch { /* ignore */ }
         }
+
+        if (_taskbarIconPath != null)
+        {
+            string? processPath = Environment.ProcessPath;
+            if (processPath != null)
+            {
+                SetTaskbarIdentity(processPath, _taskbarIconPath);
+            }
+        }
+    }
+
+    protected override void DestroyHandle()
+    {
+        if (IsHandleCreated && _taskbarIconPath != null)
+        {
+            SetTaskbarIdentity(null, null);
+        }
+
+        base.DestroyHandle();
+    }
+
+    private void SetTaskbarIdentity(string? appPath, string? iconPath)
+    {
+        try
+        {
+            TaskbarIdentity.Set(Handle, appPath, iconPath);
+        }
+        catch (Exception ex)
+        {
+            Log($"[AppIcon] Taskbar identity update failed: {ex.GetType().Name}");
+        }
+    }
+
+    private void SetWindowIcons(Icon icon)
+    {
+        SendMessage(Handle, WM_SETICON, (IntPtr)ICON_SMALL, icon.Handle);
+        SendMessage(Handle, WM_SETICON, (IntPtr)ICON_BIG, icon.Handle);
     }
 
     private Icon LoadApplicationIcon()
@@ -417,11 +455,58 @@ public sealed class MainForm : Form
             using var loaded = new Icon(stream);
             replacement = (Icon)loaded.Clone();
         }
-        Icon = replacement ?? _defaultAppIcon;
-        _tray.SetAppIcon(Icon);
+        Icon nextIcon = replacement ?? _defaultAppIcon;
+        Icon previousIcon = _alternateAppIcon ?? _defaultAppIcon;
+        Icon = nextIcon;
+        SetWindowIcons(nextIcon);
+        if (SendMessage(Handle, WM_GETICON, (IntPtr)ICON_SMALL, IntPtr.Zero) != nextIcon.Handle ||
+            SendMessage(Handle, WM_GETICON, (IntPtr)ICON_BIG, IntPtr.Zero) != nextIcon.Handle)
+        {
+            Icon = previousIcon;
+            SetWindowIcons(previousIcon);
+            replacement?.Dispose();
+            Log("[AppIcon] Window did not accept the requested icon.");
+            return false;
+        }
+
+        _tray.SetAppIcon(nextIcon);
         _alternateAppIcon?.Dispose();
         _alternateAppIcon = replacement;
+        try
+        {
+            ApplyShortcutIcons(id);
+        }
+        catch (Exception ex)
+        {
+            Log($"[AppIcon] Shortcut update failed: {ex.GetType().Name}");
+        }
+
         return true;
+    }
+
+    private void ApplyShortcutIcons(string id)
+    {
+        string? processPath = Environment.ProcessPath;
+        if (processPath == null) return;
+
+        string iconDirectory = Path.Combine(_appDataDir, "app-icons");
+        Directory.CreateDirectory(iconDirectory);
+        string iconPath = Path.Combine(iconDirectory, id + ".ico");
+        if (!File.Exists(iconPath))
+        {
+            string resourceName = id == "standard"
+                ? "Notka.Desktop.Assets.notka.ico"
+                : AppIconResourcePrefix + id + ".ico";
+            using var stream = typeof(MainForm).Assembly.GetManifestResourceStream(resourceName);
+            if (stream == null) return;
+
+            using var destination = File.Create(iconPath);
+            stream.CopyTo(destination);
+        }
+
+        _taskbarIconPath = iconPath;
+        SetTaskbarIdentity(processPath, iconPath);
+        ShortcutIcons.Apply(processPath, iconPath);
     }
 
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -438,7 +523,7 @@ public sealed class MainForm : Form
             {
                 if (!Uri.TryCreate(e.Source, UriKind.Absolute, out var from) ||
                     from.Scheme != "https" || from.Host != "notka.site" || !from.IsDefaultPort ||
-                    from.AbsolutePath != "/app/" ||
+                    from.AbsolutePath is not ("/app/" or "/app/index.html") ||
                     !root.TryGetProperty("requestId", out var request) || !request.TryGetInt32(out int requestId))
                     return;
 
@@ -652,7 +737,7 @@ public sealed class MainForm : Form
         });
     }
 
-    private void RestoreWindow()
+    internal void RestoreWindow()
     {
         ShowInTaskbar = true;
         if (WindowState == FormWindowState.Minimized)
@@ -676,13 +761,8 @@ public sealed class MainForm : Form
     {
         if (!_isExiting && e.CloseReason == CloseReason.UserClosing)
         {
-            // Minimize to tray instead of quitting so playback continues uninterrupted,
-            // while preserving window handle so Discord process monitor continues detecting track
             e.Cancel = true;
-            ShowInTaskbar = false;
-            WindowState = FormWindowState.Minimized;
-
-            // Trim working set to reduce memory footprint while minimized
+            Hide();
             TrimMemory();
 
             if (!_balloonShown)
@@ -922,12 +1002,15 @@ public sealed class MainForm : Form
     {
         try
         {
+            Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            if (bounds.Width < MinimumSize.Width || bounds.Height < MinimumSize.Height) return;
+
             var settings = new WindowSettings
             {
-                X = Location.X,
-                Y = Location.Y,
-                Width = Width,
-                Height = Height,
+                X = bounds.X,
+                Y = bounds.Y,
+                Width = bounds.Width,
+                Height = bounds.Height,
                 IsMaximized = WindowState == FormWindowState.Maximized
             };
             string json = JsonSerializer.Serialize(settings);
@@ -940,33 +1023,40 @@ public sealed class MainForm : Form
     {
         try
         {
-            if (File.Exists(_settingsFilePath))
+            if (!File.Exists(_settingsFilePath)) return;
+
+            string json = File.ReadAllText(_settingsFilePath);
+            var settings = JsonSerializer.Deserialize<WindowSettings>(json);
+            if (settings != null)
             {
-                string json = File.ReadAllText(_settingsFilePath);
-                var settings = JsonSerializer.Deserialize<WindowSettings>(json);
-                if (settings != null)
+                var saved = new Rectangle(settings.X, settings.Y, settings.Width, settings.Height);
+                Rectangle? bounds = GetRestorableWindowBounds(
+                    saved,
+                    MinimumSize,
+                    Screen.FromRectangle(saved).WorkingArea
+                );
+                if (bounds.HasValue)
                 {
-                    if (settings.Width >= MinimumSize.Width && settings.Height >= MinimumSize.Height)
-                    {
-                        Size = new Size(settings.Width, settings.Height);
-                    }
-
-                    // Check if coordinates are within visible screen bounds
-                    var rect = new Rectangle(settings.X, settings.Y, Width, Height);
-                    if (Screen.FromRectangle(rect).WorkingArea.IntersectsWith(rect))
-                    {
-                        StartPosition = FormStartPosition.Manual;
-                        Location = new Point(settings.X, settings.Y);
-                    }
-
-                    if (settings.IsMaximized)
-                    {
-                        WindowState = FormWindowState.Maximized;
-                    }
+                    StartPosition = FormStartPosition.Manual;
+                    Bounds = bounds.Value;
                 }
+
+                if (settings.IsMaximized) WindowState = FormWindowState.Maximized;
             }
         }
         catch { /* fallback to defaults */ }
+    }
+
+    internal static Rectangle? GetRestorableWindowBounds(Rectangle saved, Size minimum, Rectangle workArea)
+    {
+        if (saved.Width < minimum.Width || saved.Height < minimum.Height || !workArea.Contains(saved.Location))
+            return null;
+
+        int width = Math.Min(saved.Width, Math.Max(minimum.Width, workArea.Width));
+        int height = Math.Min(saved.Height, Math.Max(minimum.Height, workArea.Height));
+        int x = Math.Min(saved.X, Math.Max(workArea.Left, workArea.Right - width));
+        int y = Math.Min(saved.Y, Math.Max(workArea.Top, workArea.Bottom - height));
+        return new Rectangle(x, y, width, height);
     }
 
     private sealed class WindowSettings

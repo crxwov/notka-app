@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$ProductVersion = '1.4.1',
+    [string]$ProductVersion = '',
     [string]$OutputDir = ''
 )
 
@@ -9,20 +9,11 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 # Ensure dotnet in PATH
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    if (Test-Path "D:\DeyttConnectBuild\dotnet\dotnet.exe") {
-        $env:DOTNET_ROOT = 'D:\DeyttConnectBuild\dotnet'
-        $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
-    } elseif (Test-Path "C:\Program Files\dotnet\dotnet.exe") {
+    if (Test-Path "C:\Program Files\dotnet\dotnet.exe") {
         $env:DOTNET_ROOT = 'C:\Program Files\dotnet'
         $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
     } else {
         throw ".NET SDK not found. Install .NET 10 SDK or configure PATH."
-    }
-}
-
-if (-not $env:NUGET_PACKAGES) {
-    if (Test-Path 'D:\DeyttConnectBuild\cli-home\.nuget\packages') {
-        $env:NUGET_PACKAGES = 'D:\DeyttConnectBuild\cli-home\.nuget\packages'
     }
 }
 
@@ -38,7 +29,11 @@ if (Test-Path $publishDir) {
 New-Item -ItemType Directory -Path $publishDir -Force | Out-Null
 
 $appProj = Join-Path $desktopDir "NotkaDesktop.csproj"
+if (-not $ProductVersion) {
+    $ProductVersion = ([xml](Get-Content -LiteralPath $appProj -Raw)).Project.PropertyGroup.Version
+}
 & dotnet publish $appProj -c Release -r win-x64 --self-contained true `
+    -p:Version=$ProductVersion `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
     -p:EnableCompressionInSingleFile=true `
@@ -61,9 +56,6 @@ Write-Host "`n=== 2. Building Notka Windows MSI Installer (WiX) ===" -Foreground
 if (-not $OutputDir) {
     $OutputDir = Join-Path $desktopDir "bin\msi"
 }
-if (Test-Path $OutputDir) {
-    Remove-Item -Recurse -Force $OutputDir
-}
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 
 $wixProj = Join-Path $desktopDir "installer\Notka.Installer.wixproj"
@@ -77,6 +69,7 @@ $wixArgs = @(
     "-p:PublishDir=$publishDirAbs",
     "-p:AssetsDir=$assetsDir",
     "-o", $OutputDir,
+    "-t:Rebuild",
     "--nologo"
 )
 
@@ -87,13 +80,7 @@ if ($LASTEXITCODE -ne 0) {
 
 $msiFile = Join-Path $OutputDir "Notka-Setup.msi"
 if (-not (Test-Path $msiFile)) {
-    # Check if named after project or default
-    $found = Get-ChildItem -Path $OutputDir -Filter "*.msi" | Select-Object -First 1
-    if ($found) {
-        $msiFile = $found.FullName
-    } else {
-        throw "MSI output file not found in $OutputDir"
-    }
+    throw "MSI output file not found in $OutputDir"
 }
 
 Write-Host "`n=== 3. Tuning MSI tables for Upgrade & Exit Checkboxes ===" -ForegroundColor Cyan
@@ -104,18 +91,6 @@ if (Test-Path $tuneScript) {
         throw "Tuning script failed with exit code $LASTEXITCODE"
     }
 }
-
-# Update local user binary for immediate testing
-try {
-    $localAppBinDir = Join-Path $env:LOCALAPPDATA "Programs\Notka"
-    if (Test-Path $localAppBinDir) {
-        $pubExe = Join-Path $publishDir "Notka.exe"
-        if (Test-Path $pubExe) {
-            Copy-Item -Path $pubExe -Destination (Join-Path $localAppBinDir "Notka.exe") -Force
-            Write-Host "Updated local test binary at $localAppBinDir\Notka.exe" -ForegroundColor Green
-        }
-    }
-} catch { }
 
 $hash = (Get-FileHash -Path $msiFile -Algorithm SHA256).Hash
 $sizeMb = [Math]::Round((Get-Item $msiFile).Length / 1MB, 2)
