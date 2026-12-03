@@ -285,11 +285,6 @@ public class MainActivity extends Activity {
         // Direct GPU rendering without offscreen texture churn
         webView.setLayerType(View.LAYER_TYPE_NONE, null);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            // Pre-rasterize offscreen web content for silky 120/165 FPS scrolling
-            settings.setOffscreenPreRaster(true);
-        }
-
         webAppInterface = new WebAppInterface(this, webView);
         webView.addJavascriptInterface(webAppInterface, "NotkaAndroid");
 
@@ -547,8 +542,9 @@ public class MainActivity extends Activity {
         int bottomDp = lastBottomDp > 0 ? lastBottomDp : 24;
         String script = 
             "(function() {" +
+            "  if (!document.body || window.__notka_keyboard_ready) return;" +
+            "  window.__notka_keyboard_ready = true;" +
             "  try {" +
-            "    document.documentElement.classList.add('perf-lite', 'motion-lite');" +
             "    document.body.classList.add('android-app');" +
             "    var r = document.documentElement.style;" +
             "    if (!r.getPropertyValue('--sat') || r.getPropertyValue('--sat') === '0px') {" +
@@ -556,35 +552,6 @@ public class MainActivity extends Activity {
             "    }" +
             "    if (!r.getPropertyValue('--sab') || r.getPropertyValue('--sab') === '0px') {" +
             "      r.setProperty('--sab', '" + bottomDp + "px');" +
-            "    }" +
-            "    var anims = document.getAnimations();" +
-            "    for (var i = 0; i < anims.length; i++) {" +
-            "      var t = anims[i].effect && anims[i].effect.target;" +
-            "      if (t && (t.classList.contains('orb') || t.id === 'light-art')) {" +
-            "        anims[i].cancel();" +
-            "      }" +
-            "    }" +
-            "    if (!window.__notka_orb_tamed) {" +
-            "      window.__notka_orb_tamed = true;" +
-            "      var origAnimate = Element.prototype.animate;" +
-            "      Element.prototype.animate = function(kf, opts) {" +
-            "        if (this.classList && (this.classList.contains('orb') || this.id === 'light-art')) {" +
-            "          return { play: function(){}, pause: function(){}, cancel: function(){}, finish: function(){}, updatePlaybackRate: function(){}, playState: 'paused' };" +
-            "        }" +
-            "        return origAnimate.apply(this, arguments);" +
-            "      };" +
-            "    }" +
-            "    if (!window.__notka_touch_tuned) {" +
-            "      window.__notka_touch_tuned = true;" +
-            "      var origAdd = EventTarget.prototype.addEventListener;" +
-            "      EventTarget.prototype.addEventListener = function(t, fn, opts) {" +
-            "        if (t === 'touchstart' || t === 'touchmove') {" +
-            "          if (typeof opts === 'boolean') opts = { capture: opts, passive: true };" +
-            "          else if (typeof opts === 'object' && opts !== null && opts.passive === undefined) opts.passive = true;" +
-            "          else if (opts === undefined) opts = { passive: true };" +
-            "        }" +
-            "        return origAdd.call(this, t, fn, opts);" +
-            "      };" +
             "    }" +
             "  } catch (e) {}" +
             "  var style = document.getElementById('notka-keyboard-style');" +
@@ -595,13 +562,9 @@ public class MainActivity extends Activity {
             "      html, body { overscroll-behavior-y: none !important; -webkit-overflow-scrolling: touch !important; touch-action: pan-y pinch-zoom !important; }" +
             "      * { -webkit-tap-highlight-color: transparent !important; }" +
             "      body { -webkit-user-select: none !important; user-select: none !important; }" +
-            "      .screen, .track-row, .modal, .sheet, .mini-player, .tabbar, #bottom-nav { transform: translateZ(0); backface-visibility: hidden; }" +
             "      input, textarea, .modal-input { -webkit-user-select: text !important; user-select: text !important; touch-action: manipulation !important; cursor: text !important; }" +
             "      img, svg { -webkit-touch-callout: none !important; }" +
-            "      .cover img { transition: opacity 0.28s ease !important; will-change: opacity; }" +
             "      #login-modal.gate .modal-actions { display: grid !important; grid-template-columns: 1fr 1.35fr !important; gap: 10px !important; margin-top: 10px !important; }" +
-            "      #login-modal.gate #login-cancel, #login-modal #login-cancel { display: flex !important; align-items: center !important; justify-content: center !important; min-height: 52px !important; font-size: 16px !important; touch-action: manipulation !important; }" +
-            "      #login-modal.gate #login-cancel[hidden], #login-modal #login-cancel[hidden] { display: flex !important; }" +
             "      #login-modal.gate #login-next { display: flex !important; align-items: center !important; justify-content: center !important; min-height: 52px !important; font-size: 16px !important; width: 100% !important; touch-action: manipulation !important; }" +
             "      #login-modal.gate .modal { overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; }" +
             "      body.keyboard-open .login-hero { display: none !important; }" +
@@ -611,45 +574,6 @@ public class MainActivity extends Activity {
             "    ';" +
             "    (document.head || document.documentElement).appendChild(style);" +
             "  }" +
-            "  function ensureCancelBtn() {" +
-            "    var lc = document.getElementById('login-cancel');" +
-            "    if (lc) {" +
-            "      if (lc.hasAttribute('hidden')) lc.removeAttribute('hidden');" +
-            "      if (lc.style.display === 'none') lc.style.removeProperty('display');" +
-            "      if (!lc.__notka_cancel_bound) {" +
-            "        lc.__notka_cancel_bound = true;" +
-            "        var dismiss = function(e) {" +
-            "          if (e) { e.preventDefault(); e.stopPropagation(); }" +
-            "          var m = document.getElementById('login-modal');" +
-            "          if (m) {" +
-            "            m.classList.remove('open', 'gate');" +
-            "            m.style.setProperty('display', 'none', 'important');" +
-            "          }" +
-            "          document.body.classList.remove('overlay-open');" +
-            "        };" +
-            "        lc.onclick = dismiss;" +
-            "        lc.addEventListener('pointerdown', dismiss, true);" +
-            "        lc.addEventListener('touchstart', dismiss, true);" +
-            "      }" +
-            "    }" +
-            "  }" +
-            "  ensureCancelBtn();" +
-            "  var lm = document.getElementById('login-modal');" +
-            "  if (lm && !window.__notka_modal_mo) {" +
-            "    window.__notka_modal_mo = true;" +
-            "    var mo = new MutationObserver(ensureCancelBtn);" +
-            "    mo.observe(lm, { childList: true, subtree: true });" +
-            "  }" +
-            "  document.addEventListener('click', function(e) {" +
-            "    var btn = e.target ? (e.target.id === 'login-cancel' ? e.target : (e.target.closest ? e.target.closest('#login-cancel') : null)) : null;" +
-            "    if (btn) {" +
-            "      var m = document.getElementById('login-modal');" +
-            "      if (m) {" +
-            "        m.classList.remove('open', 'gate');" +
-            "        m.style.setProperty('display', 'none', 'important');" +
-            "      }" +
-            "    }" +
-            "  }, true);" +
             "  function bindFastInputs() {" +
             "    var inputs = document.querySelectorAll('input, textarea');" +
             "    for (var i = 0; i < inputs.length; i++) {" +
@@ -855,6 +779,7 @@ public class MainActivity extends Activity {
             webView.evaluateJavascript(
                 "(function(){ " +
                 "  try { " +
+                "    if (typeof window.notkaBack === 'function') return window.notkaBack(); " +
                 "    var lm = document.getElementById('login-modal'); " +
                 "    if (lm && (lm.classList.contains('open') || (lm.style.display !== 'none' && lm.offsetWidth > 0))) { " +
                 "      lm.classList.remove('open', 'gate'); " +
@@ -883,10 +808,6 @@ public class MainActivity extends Activity {
                 "      } " +
                 "      var anyBack = document.querySelector('.back-btn:not([hidden])'); " +
                 "      if (anyBack) { anyBack.click(); return 'handled'; } " +
-                "    } " +
-                "    if (typeof window.notkaBack === 'function') { " +
-                "      var res = window.notkaBack(); " +
-                "      if (res === 'handled' || res === true) return 'handled'; " +
                 "    } " +
                 "    if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton && window.Telegram.WebApp.BackButton._trigger) { " +
                 "      var res = window.Telegram.WebApp.BackButton._trigger(); " +
