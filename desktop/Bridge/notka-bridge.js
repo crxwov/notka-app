@@ -288,35 +288,6 @@
     injectPerformanceStyles();
   }
 
-  // Pre-warm and prefetch upcoming tracks in queue
-  const scheduleQueuePrewarm = () => {
-    try {
-      // Find next tracks from DOM or queue
-      const nextRows = document.querySelectorAll('.track-row, .sheet-row[data-id], .playlist-row, .queue-item');
-      if (!nextRows || nextRows.length === 0) return;
-
-      for (let i = 0; i < Math.min(nextRows.length, 3); i++) {
-        const row = nextRows[i];
-        const artEl = row.querySelector('.cover, img');
-        if (artEl) {
-          let artUrl = '';
-          if (artEl.tagName === 'IMG') artUrl = artEl.src || artEl.dataset.src || '';
-          else {
-            const bg = artEl.style.backgroundImage || '';
-            const m = bg.match(/url\(["']?([^"']+)["']?\)/);
-            if (m) artUrl = m[1];
-          }
-
-          if (artUrl) {
-            // Pre-decode in memory
-            const img = new Image();
-            img.src = artUrl;
-          }
-        }
-      }
-    } catch (e) {}
-  };
-
   // ============================================================
   // SYSTEM MEDIA TRANSPORT CONTROLS (SMTC) BRIDGE
   // ============================================================
@@ -436,7 +407,6 @@
               artwork: state.artwork
             });
 
-            setTimeout(scheduleQueuePrewarm, 1200);
           }
         },
         configurable: true,

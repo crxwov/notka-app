@@ -280,7 +280,7 @@ public sealed class AppUpdater : IDisposable
         string script =
             $"$pidToWait = {currentPid}; " +
             "for ($i = 0; $i -lt 40; $i++) { if (-not (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 250 }; " +
-            $"$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '{psMsi}', '/qb') -Wait -PassThru; " +
+            $"$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', '\"{psMsi}\"', '/qb') -Wait -PassThru; " +
             "if ($p -and ($p.ExitCode -eq 0 -or $p.ExitCode -eq 3010)) { " +
             $"  $exe = if (Test-Path '{psInstalled}') {{ '{psInstalled}' }} else {{ '{psFallback}' }}; " +
             "  if (Test-Path $exe) { Start-Process -FilePath $exe }; " +
