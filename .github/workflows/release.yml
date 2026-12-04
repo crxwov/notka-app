@@ -21,8 +21,21 @@ jobs:
           java-version: '17'
 
       - name: Build and Sign APK
+        shell: pwsh
+        env:
+          NOTKA_KEYSTORE_BASE64: ${{ secrets.NOTKA_KEYSTORE_BASE64 }}
+          NOTKA_KEYSTORE_PASSWORD: ${{ secrets.NOTKA_KEYSTORE_PASSWORD }}
+          NOTKA_KEY_PASSWORD: ${{ secrets.NOTKA_KEY_PASSWORD }}
+          NOTKA_KEY_ALIAS: notka
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File android/build.ps1
+          if (-not $env:NOTKA_KEYSTORE_BASE64) { throw 'Missing NOTKA_KEYSTORE_BASE64 release secret.' }
+          $env:NOTKA_KEYSTORE_PATH = Join-Path $env:RUNNER_TEMP 'notka-release.keystore'
+          try {
+            [IO.File]::WriteAllBytes($env:NOTKA_KEYSTORE_PATH, [Convert]::FromBase64String($env:NOTKA_KEYSTORE_BASE64))
+            & ./android/build.ps1
+          } finally {
+            Remove-Item -LiteralPath $env:NOTKA_KEYSTORE_PATH -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

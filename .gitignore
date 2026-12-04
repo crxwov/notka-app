@@ -12,6 +12,14 @@
 *.dex
 *.class
 
+# Private Android signing material
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.key
+/android/keystore/
+
 # AI / Agent & Planning files (local only, never published)
 AGENTS.md
 AGENTS.MD

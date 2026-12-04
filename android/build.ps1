@@ -15,6 +15,20 @@ $tools = "$root\tools"
 $app = "$root\app\src\main"
 $build = "$root\build"
 
+# Signing secrets are supplied by the release environment, outside the repository.
+foreach ($name in @('NOTKA_KEYSTORE_PATH', 'NOTKA_KEYSTORE_PASSWORD', 'NOTKA_KEY_PASSWORD')) {
+    if (-not [Environment]::GetEnvironmentVariable($name)) {
+        throw "Missing required signing environment variable: $name"
+    }
+}
+$keystorePath = (Resolve-Path -LiteralPath $env:NOTKA_KEYSTORE_PATH).Path
+$repositoryPath = [System.IO.Path]::GetFullPath("$root\..") + [System.IO.Path]::DirectorySeparatorChar
+if ($keystorePath.StartsWith($repositoryPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw 'The signing keystore must be stored outside the repository.'
+}
+$keyAlias = $env:NOTKA_KEY_ALIAS
+if (-not $keyAlias) { $keyAlias = 'notka' }
+
 # 1. Detect Java
 if (Get-Command java -ErrorAction SilentlyContinue) {
     $java = "java"
@@ -59,7 +73,12 @@ if (-not (Get-Command adb -ErrorAction SilentlyContinue)) {
 $aapt2 = "$tools\aapt2.exe"
 $ecj = "$tools\ecj.jar"
 $r8 = "$tools\r8.jar"
-$signer = "$tools\uber-apk-signer.jar"
+$buildTools = Get-ChildItem -LiteralPath "$sdk\build-tools" -Directory |
+    Where-Object { (Test-Path -LiteralPath "$($_.FullName)\lib\apksigner.jar") -and (Test-Path -LiteralPath "$($_.FullName)\zipalign.exe") } |
+    Sort-Object Name -Descending | Select-Object -First 1
+if (-not $buildTools) { throw 'Android SDK build-tools with apksigner and zipalign are required.' }
+$signer = "$($buildTools.FullName)\lib\apksigner.jar"
+$zipalign = "$($buildTools.FullName)\zipalign.exe"
 
 Write-Host "=== Building Notka Android APK ===" -ForegroundColor Cyan
 Write-Host "Java: $java"
@@ -67,6 +86,10 @@ Write-Host "Android SDK: $androidJar"
 
 # Prepare clean build directory
 if (Test-Path $build) {
+    $resolvedBuild = (Resolve-Path -LiteralPath $build).Path
+    if ($resolvedBuild -ne [System.IO.Path]::GetFullPath("$root\build")) {
+        throw 'Unexpected build cleanup path.'
+    }
     Remove-Item -Recurse -Force $build | Out-Null
 }
 New-Item -ItemType Directory -Path "$build\gen", "$build\bin", "$build\dex", "$build\dist" -Force | Out-Null
@@ -142,26 +165,25 @@ if (Test-Path "$app\assets") {
 
 $zip.Dispose()
 
-# Step 6: Sign and zipalign APK with canonical Notka release keystore
-Write-Host "[6/6] Signing APK with canonical Notka release keystore..." -ForegroundColor Yellow
-$keystorePath = "$root\keystore\notka-release.keystore"
-$signerArgs = @(
-    "-jar", $signer,
-    "--apks", "$build\unaligned.apk",
-    "--out", "$build\dist",
-    "--ks", $keystorePath,
-    "--ksAlias", "notka",
-    "--ksPass", "notka2026",
-    "--ksKeyPass", "notka2026"
-)
-& $java @signerArgs
-$signedCandidate = Get-ChildItem -Path "$build\dist" -Filter "*.apk" | Where-Object { $_.Name -like "*signed*" } | Select-Object -First 1
-if (-not $signedCandidate) {
-    throw "APK signing failed: no signed APK generated."
-}
+# Step 6: Align, sign and verify using the external release keystore.
+Write-Host "[6/6] Signing APK..." -ForegroundColor Yellow
+& $zipalign -f -p 4 "$build\unaligned.apk" "$build\aligned.apk"
+if ($LASTEXITCODE -ne 0) { throw "zipalign failed with code $LASTEXITCODE" }
 
 $outputApk = "$build\dist\notka.apk"
-Copy-Item $signedCandidate.FullName $outputApk -Force
+$signerArgs = @(
+    "-jar", $signer, "sign",
+    "--ks", $keystorePath,
+    "--ks-key-alias", $keyAlias,
+    "--ks-pass", "env:NOTKA_KEYSTORE_PASSWORD",
+    "--key-pass", "env:NOTKA_KEY_PASSWORD",
+    "--out", $outputApk,
+    "$build\aligned.apk"
+)
+& $java @signerArgs
+if ($LASTEXITCODE -ne 0) { throw "APK signing failed with code $LASTEXITCODE" }
+& $java -jar $signer verify $outputApk
+if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed with code $LASTEXITCODE" }
 
 $apkSizeMB = [math]::Round((Get-Item $outputApk).Length / 1MB, 2)
 Write-Host "BUILD SUCCESSFUL! APK generated: $outputApk ($apkSizeMB MB)" -ForegroundColor Green
