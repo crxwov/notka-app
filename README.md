@@ -34,6 +34,10 @@
 
 **Android** использует Java и Android SDK. Скрипт сборки создаёт APK в `android/build/dist/notka.apk`.
 
+для сборки нужны android sdk build-tools с `apksigner` и `zipalign`. ключ хранится за пределами репозитория. перед запуском задайте `NOTKA_KEYSTORE_PATH`, `NOTKA_KEYSTORE_PASSWORD` и `NOTKA_KEY_PASSWORD` в окружении. `NOTKA_KEY_ALIAS` по умолчанию равен `notka`.
+
+для github actions настройте секреты `NOTKA_KEYSTORE_BASE64` (base64 хранилища ключа), `NOTKA_KEYSTORE_PASSWORD` и `NOTKA_KEY_PASSWORD`. подпись существующих релизов сохраняется при использовании прежнего ключа. ранее опубликованный ключ следует считать скомпрометированным.
+
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File android/build.ps1
 ```
