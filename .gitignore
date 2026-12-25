@@ -18,6 +18,7 @@
 *.p12
 *.pfx
 *.key
+*.lineage
 /android/keystore/
 
 # AI / Agent & Planning files (local only, never published)

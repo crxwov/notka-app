@@ -36,7 +36,7 @@
 
 для сборки нужны android sdk build-tools с `apksigner` и `zipalign`. ключ хранится за пределами репозитория. перед запуском задайте `NOTKA_KEYSTORE_PATH`, `NOTKA_KEYSTORE_PASSWORD` и `NOTKA_KEY_PASSWORD` в окружении. `NOTKA_KEY_ALIAS` по умолчанию равен `notka`.
 
-для github actions настройте секреты `NOTKA_KEYSTORE_BASE64` (base64 хранилища ключа), `NOTKA_KEYSTORE_PASSWORD` и `NOTKA_KEY_PASSWORD`. подпись существующих релизов сохраняется при использовании прежнего ключа. ранее опубликованный ключ следует считать скомпрометированным.
+для github actions настройте секреты `NOTKA_KEYSTORE_BASE64` (base64 хранилища ключа), `NOTKA_KEYSTORE_PASSWORD` и `NOTKA_KEY_PASSWORD`. для ротации ключа по APK Signature Scheme v3 (Android 9+) дополнительно задайте `NOTKA_SIGNING_LINEAGE_PATH` / `NOTKA_LEGACY_KEYSTORE_PATH` / `NOTKA_LEGACY_KEYSTORE_PASSWORD` / `NOTKA_LEGACY_KEY_PASSWORD` (`NOTKA_LEGACY_KEY_ALIAS` по умолчанию `notka`), а в github actions — `NOTKA_SIGNING_LINEAGE_BASE64`, `NOTKA_LEGACY_KEYSTORE_BASE64`, `NOTKA_LEGACY_KEYSTORE_PASSWORD` и `NOTKA_LEGACY_KEY_PASSWORD`. ранее опубликованный ключ следует считать скомпрометированным.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File android/build.ps1

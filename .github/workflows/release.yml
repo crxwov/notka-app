@@ -27,14 +27,30 @@ jobs:
           NOTKA_KEYSTORE_PASSWORD: ${{ secrets.NOTKA_KEYSTORE_PASSWORD }}
           NOTKA_KEY_PASSWORD: ${{ secrets.NOTKA_KEY_PASSWORD }}
           NOTKA_KEY_ALIAS: notka
+          NOTKA_SIGNING_LINEAGE_BASE64: ${{ secrets.NOTKA_SIGNING_LINEAGE_BASE64 }}
+          NOTKA_LEGACY_KEYSTORE_BASE64: ${{ secrets.NOTKA_LEGACY_KEYSTORE_BASE64 }}
+          NOTKA_LEGACY_KEYSTORE_PASSWORD: ${{ secrets.NOTKA_LEGACY_KEYSTORE_PASSWORD }}
+          NOTKA_LEGACY_KEY_PASSWORD: ${{ secrets.NOTKA_LEGACY_KEY_PASSWORD }}
+          NOTKA_LEGACY_KEY_ALIAS: notka
         run: |
           if (-not $env:NOTKA_KEYSTORE_BASE64) { throw 'Missing NOTKA_KEYSTORE_BASE64 release secret.' }
           $env:NOTKA_KEYSTORE_PATH = Join-Path $env:RUNNER_TEMP 'notka-release.keystore'
+          $tempFiles = @($env:NOTKA_KEYSTORE_PATH)
           try {
             [IO.File]::WriteAllBytes($env:NOTKA_KEYSTORE_PATH, [Convert]::FromBase64String($env:NOTKA_KEYSTORE_BASE64))
+            if ($env:NOTKA_SIGNING_LINEAGE_BASE64) {
+              if (-not $env:NOTKA_LEGACY_KEYSTORE_BASE64) { throw 'Missing NOTKA_LEGACY_KEYSTORE_BASE64 release secret.' }
+              $env:NOTKA_SIGNING_LINEAGE_PATH = Join-Path $env:RUNNER_TEMP 'notka-signing.lineage'
+              $env:NOTKA_LEGACY_KEYSTORE_PATH = Join-Path $env:RUNNER_TEMP 'notka-release-legacy.keystore'
+              $tempFiles += @($env:NOTKA_SIGNING_LINEAGE_PATH, $env:NOTKA_LEGACY_KEYSTORE_PATH)
+              [IO.File]::WriteAllBytes($env:NOTKA_SIGNING_LINEAGE_PATH, [Convert]::FromBase64String($env:NOTKA_SIGNING_LINEAGE_BASE64))
+              [IO.File]::WriteAllBytes($env:NOTKA_LEGACY_KEYSTORE_PATH, [Convert]::FromBase64String($env:NOTKA_LEGACY_KEYSTORE_BASE64))
+            }
             & ./android/build.ps1
           } finally {
-            Remove-Item -LiteralPath $env:NOTKA_KEYSTORE_PATH -Force -ErrorAction SilentlyContinue
+            foreach ($file in $tempFiles) {
+              Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+            }
           }
 
       - name: Create GitHub Release
