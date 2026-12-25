@@ -4,13 +4,17 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Process;
+import android.provider.DocumentsContract;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -23,6 +27,7 @@ import android.widget.FrameLayout;
 import android.webkit.ConsoleMessage;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -35,6 +40,7 @@ import java.io.File;
 
 public class MainActivity extends Activity {
     private static final String TAG = "NotkaMainActivity";
+    private static final int PICK_AUDIO = 220;
     private static final String CHROME_USER_AGENT = 
         "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36 NotkaApp/2.6";
 
@@ -42,6 +48,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private WebAppInterface webAppInterface;
+    private ValueCallback<Uri[]> audioPickerCallback;
     private boolean isBackButtonVisible = false;
 
     public static MainActivity getInstance() {
@@ -413,6 +420,30 @@ public class MainActivity extends Activity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                Uri page = Uri.parse(view.getUrl() == null ? "" : view.getUrl());
+                if (!"https".equalsIgnoreCase(page.getScheme()) || !"notka.site".equalsIgnoreCase(page.getHost())
+                        || (page.getPort() != -1 && page.getPort() != 443)
+                        || params.getMode() != FileChooserParams.MODE_OPEN) {
+                    return false;
+                }
+                if (audioPickerCallback != null) {
+                    callback.onReceiveValue(null);
+                    return true;
+                }
+                audioPickerCallback = callback;
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*");
+                try {
+                    startActivityForResult(picker, PICK_AUDIO);
+                } catch (ActivityNotFoundException e) {
+                    finishAudioPicker(null);
+                }
+                return true;
+            }
+
             @Override
             public boolean onConsoleMessage(ConsoleMessage cm) {
                 Log.d("NotkaWeb", "[" + cm.messageLevel() + "] " + cm.message() + " (" + cm.sourceId() + ":" + cm.lineNumber() + ")");
@@ -834,7 +865,26 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_AUDIO) return;
+        Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
+        boolean grantedDocument = uri != null && "content".equals(uri.getScheme())
+                && DocumentsContract.isDocumentUri(this, uri)
+                && checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    == PackageManager.PERMISSION_GRANTED;
+        finishAudioPicker(grantedDocument ? uri : null);
+    }
+
+    private void finishAudioPicker(Uri uri) {
+        ValueCallback<Uri[]> callback = audioPickerCallback;
+        audioPickerCallback = null;
+        if (callback != null) callback.onReceiveValue(uri == null ? null : new Uri[]{uri});
+    }
+
+    @Override
     protected void onDestroy() {
+        finishAudioPicker(null);
         if (sInstance == this) {
             sInstance = null;
         }

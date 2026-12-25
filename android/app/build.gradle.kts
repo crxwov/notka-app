@@ -10,8 +10,8 @@ android {
         applicationId = "space.notka.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 42
-        versionName = "2.6.10"
+        versionCode = 44
+        versionName = "2.6.12"
     }
 
     buildTypes {

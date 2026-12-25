@@ -70,10 +70,8 @@ public class AppUpdater {
 
     public static void checkForUpdatesAsync(Activity activity, boolean manual) {
         if (activity == null) return;
-        if (manual) {
-            sPromptDismissed = false;
-            sPromptShown = false;
-        }
+        sPromptDismissed = false;
+        sPromptShown = false;
         new Thread(() -> {
             try {
                 Context context = activity.getApplicationContext();
@@ -138,6 +136,9 @@ public class AppUpdater {
 
     public static void onPageReady(Activity activity, WebView webView) {
         if (activity == null || webView == null) return;
+        if (sWebViewRef.get() != webView) {
+            sPromptShown = false;
+        }
         sWebViewRef = new WeakReference<>(webView);
         sPageReady = true;
         if (sPendingUpdate != null && !sPromptDismissed && !sPromptShown) {

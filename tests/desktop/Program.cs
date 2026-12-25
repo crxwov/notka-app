@@ -21,9 +21,13 @@ try
     Require(handler.RequestCount == 0, "invalid cover URL must not reach the network");
 
     const string imageUrl = "https://i.ytimg.com/vi/test/hqdefault.jpg";
+    string proxyUrl = "https://notka.site/img.jpg?u=" + Uri.EscapeDataString(imageUrl);
+    Require(cache.IsCoverUrl(proxyUrl), "current Notka thumbnail proxy");
+    Require(CoverCache.ToFetchableUrl(proxyUrl) == proxyUrl, "avoid nested image proxies");
+    Require(!cache.IsCoverUrl(proxyUrl.Replace("notka.site", "notka.site.invalid")), "reject proxy lookalikes");
     var tasks = Enumerable.Range(0, concurrentCalls)
-        .Select(_ => Task.Factory.StartNew(
-            () => cache.GetCoverAsync(imageUrl),
+        .Select(i => Task.Factory.StartNew(
+            () => cache.GetCoverAsync(i % 2 == 0 ? imageUrl : proxyUrl),
             CancellationToken.None,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default).Unwrap())
@@ -31,6 +35,7 @@ try
     var results = await Task.WhenAll(tasks);
     Require(handler.RequestCount == 1, $"concurrent identical covers should fetch once, got {handler.RequestCount}");
     Require(results.All(data => data is { Length: 4 }), "all concurrent callers should receive the image");
+    Require(cache.GetDiskCachePath(proxyUrl) == cache.GetDiskCachePath(imageUrl) && cache.GetDiskCachePath(proxyUrl) != null, "shared disk entry");
     Console.WriteLine("CoverCache URL checks passed.");
 
     // AppUpdater unit & E2E download/SHA-256 verification tests

@@ -140,7 +140,7 @@
     isDesktop: true,
     platform: 'windows-webview2',
     get user() { return activeSession?.user || null; },
-    version: '1.4.0',
+    version: '1.4.10',
     postMessage: postToHost,
     listAppIcons: () => requestAppIcon('app_icon_list'),
     applyAppIcon: (id) => requestAppIcon('app_icon_apply', id),

@@ -22,18 +22,21 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 public class CoverCache {
     private static final String TAG = "NotkaCoverCache";
     private static final String CACHE_DIR_NAME = "notka_covers";
     private static final int MAX_MEMORY_CACHE_BYTES = 32 * 1024 * 1024; // 32 MB high-speed memory cache
+    private static final int MAX_COVER_BYTES = 3_000_000;
 
     private static CoverCache sInstance;
 
     private final File cacheDir;
     private final LruCache<String, byte[]> memoryCache;
     private final ExecutorService prefetchPool;
-    private final ConcurrentHashMap<String, Boolean> inFlightDownloads = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, FutureTask<byte[]>> inFlightDownloads = new ConcurrentHashMap<>();
 
     public static synchronized void init(Context context) {
         if (sInstance == null) {
@@ -64,9 +67,9 @@ public class CoverCache {
     public static String extractTargetUrl(String urlStr) {
         if (urlStr == null) return null;
         try {
-            if (urlStr.contains("/img?u=")) {
-                int idx = urlStr.indexOf("/img?u=");
-                String param = urlStr.substring(idx + 7);
+            if (!isNotkaImageProxy(urlStr)) return urlStr;
+            if (urlStr.contains("/img?u=") || urlStr.contains("/img.jpg?u=")) {
+                String param = urlStr.substring(urlStr.indexOf("?u=") + 3);
                 int amp = param.indexOf('&');
                 if (amp != -1) param = param.substring(0, amp);
                 return URLDecoder.decode(param, "UTF-8");
@@ -92,18 +95,33 @@ public class CoverCache {
                 return false;
             }
             String path = uri.getPath();
-            return "/art.jpg".equals(path) || "/img.jpg".equals(path) || "/img".equals(path);
+            return "/art.jpg".equals(path) || "/img.jpg".equals(path) || "/img".equals(path) || "/artwork".equals(path);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static boolean isAllowedCoverUrl(String url) {
+        try {
+            URI uri = URI.create(url);
+            String host = uri.getHost();
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null
+                    || uri.getRawUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 443)) {
+                return false;
+            }
+            return isNotkaImageProxy(url) || host.toLowerCase(java.util.Locale.ROOT).matches(
+                    "(?:[a-z0-9-]+\\.)*(?:mzstatic\\.com|googleusercontent\\.com|ggpht\\.com|ytimg\\.com|sndcdn\\.com|dzcdn\\.net|twimg\\.com)");
         } catch (IllegalArgumentException e) {
             return false;
         }
     }
 
     public static String toFetchableUrl(String urlStr) {
-        if (urlStr == null || urlStr.trim().isEmpty()) return null;
+        if (urlStr == null || !isAllowedCoverUrl(urlStr)) return null;
         String lower = urlStr.toLowerCase();
 
         // Keep first-party image proxy URLs direct so the proxy is not nested inside another request.
-        if (isNotkaImageProxy(urlStr)) {
+        if (isNotkaImageProxy(urlStr) && !"/artwork".equals(URI.create(urlStr).getPath())) {
             return urlStr.replaceFirst("(?i)^https?://notka\\.duckdns\\.org(?=/)", WebAppInterface.DEFAULT_API_URL);
         }
 
@@ -205,7 +223,7 @@ public class CoverCache {
     }
 
     public byte[] getCoverBytes(String rawUrl, boolean allowDownload) {
-        if (rawUrl == null || rawUrl.trim().isEmpty()) return null;
+        if (rawUrl == null || !isAllowedCoverUrl(rawUrl)) return null;
         String canonicalTarget = extractTargetUrl(rawUrl);
         if (canonicalTarget == null || canonicalTarget.trim().isEmpty()) return null;
         String key = hashKey(canonicalTarget);
@@ -240,14 +258,28 @@ public class CoverCache {
             return null;
         }
 
-        // 3. Download via fetchable URL (using proxy for blocked domains)
-        String fetchUrl = toFetchableUrl(rawUrl);
-        return downloadAndCache(fetchUrl, key);
+        // WebView, prefetch and media controls share one transfer per image.
+        FutureTask<byte[]> task = inFlightDownloads.computeIfAbsent(key, k -> new FutureTask<>(() -> {
+            byte[] hit = memoryCache.get(k);
+            return hit != null ? hit : downloadAndCache(toFetchableUrl(rawUrl), k);
+        }));
+        task.run();
+        try {
+            return task.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+            Log.w(TAG, "Cover download failed", e);
+        } finally {
+            if (task.isDone()) inFlightDownloads.remove(key, task);
+        }
+        return null;
     }
 
     private byte[] downloadAndCache(String fetchUrl, String key) {
         HttpURLConnection conn = null;
         try {
+            if (fetchUrl == null || !isAllowedCoverUrl(fetchUrl)) return null;
             System.setProperty("java.net.preferIPv4Stack", "true");
             System.setProperty("java.net.preferIPv6Addresses", "false");
 
@@ -255,27 +287,27 @@ public class CoverCache {
             conn = (HttpURLConnection) url.openConnection();
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(6000);
-            conn.setInstanceFollowRedirects(true);
+            conn.setInstanceFollowRedirects(false);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36 NotkaApp/2.5");
             conn.setRequestProperty("Accept", "image/webp,image/png,image/jpeg,image/*;q=0.9");
             conn.setRequestProperty("Accept-Encoding", "identity");
             conn.connect();
 
             int status = conn.getResponseCode();
-            if (status >= 200 && status < 300) {
-                InputStream is = conn.getInputStream();
-                String enc = conn.getHeaderField("Content-Encoding");
-                if ("gzip".equalsIgnoreCase(enc)) {
-                    is = new java.util.zip.GZIPInputStream(is);
-                }
-
+            String contentType = conn.getContentType();
+            if (status >= 200 && status < 300 && contentType != null && contentType.startsWith("image/")
+                    && conn.getContentLength() <= MAX_COVER_BYTES) {
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                byte[] buffer = new byte[8192];
-                int read;
-                while ((read = is.read(buffer)) != -1) {
-                    bos.write(buffer, 0, read);
+                try (InputStream raw = conn.getInputStream();
+                     InputStream image = "gzip".equalsIgnoreCase(conn.getHeaderField("Content-Encoding"))
+                             ? new java.util.zip.GZIPInputStream(raw) : raw) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = image.read(buffer)) != -1) {
+                        if (bos.size() + read > MAX_COVER_BYTES) return null;
+                        bos.write(buffer, 0, read);
+                    }
                 }
-                is.close();
 
                 byte[] data = bos.toByteArray();
                 if (data.length > 0) {
@@ -308,23 +340,7 @@ public class CoverCache {
 
     public void prefetchAsync(String rawUrl) {
         if (rawUrl == null || rawUrl.trim().isEmpty()) return;
-        String canonicalTarget = extractTargetUrl(rawUrl);
-        if (canonicalTarget == null || canonicalTarget.trim().isEmpty()) return;
-        String key = hashKey(canonicalTarget);
-        if (memoryCache.get(key) != null) return;
-        File file = new File(cacheDir, key);
-        if (file.exists() && file.length() > 0) return;
-
-        if (inFlightDownloads.putIfAbsent(key, Boolean.TRUE) == null) {
-            prefetchPool.submit(() -> {
-                try {
-                    String fetchUrl = toFetchableUrl(rawUrl);
-                    downloadAndCache(fetchUrl, key);
-                } finally {
-                    inFlightDownloads.remove(key);
-                }
-            });
-        }
+        prefetchPool.execute(() -> getCoverBytes(rawUrl, true));
     }
 
     private static String hashKey(String url) {

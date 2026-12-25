@@ -410,15 +410,15 @@ public sealed class MainForm : Form
                                          "Access-Control-Allow-Methods: GET, OPTIONS\r\n" +
                                          "Cache-Control: public, max-age=31536000, immutable\r\n";
 
-                        var stream = new MemoryStream(bytes);
-                        var response = _webView.CoreWebView2.Environment.CreateWebResourceResponse(
-                            stream, 200, "OK", headers
-                        );
-
                         BeginInvoke(() =>
                         {
-                            try { e.Response = response; } catch { }
-                            deferral.Complete();
+                            try
+                            {
+                                e.Response = _webView.CoreWebView2.Environment.CreateWebResourceResponse(
+                                    new MemoryStream(bytes), 200, "OK", headers);
+                            }
+                            catch (Exception ex) { Debug.WriteLine(ex.Message); }
+                            finally { deferral.Complete(); }
                         });
                         return;
                     }
@@ -794,7 +794,7 @@ public sealed class MainForm : Form
         {
             if (!manual)
             {
-                await Task.Delay(750);
+                await Task.Delay(1500);
             }
 
             var info = await _updater.CheckForUpdatesAsync();

@@ -82,7 +82,7 @@ public sealed class CoverCache : IDisposable
         if (host.Equals("notka.site", StringComparison.OrdinalIgnoreCase) ||
             host.Equals("notka.duckdns.org", StringComparison.OrdinalIgnoreCase))
         {
-            return (uri.AbsolutePath.EndsWith("/img", StringComparison.OrdinalIgnoreCase) && uri.Query.Contains("u=", StringComparison.OrdinalIgnoreCase)) ||
+            return ((uri.AbsolutePath is "/img" or "/img.jpg") && uri.Query.StartsWith("?u=", StringComparison.Ordinal)) ||
                    (uri.AbsolutePath.EndsWith("/artwork", StringComparison.OrdinalIgnoreCase) && uri.Query.Contains("url=", StringComparison.OrdinalIgnoreCase));
         }
 
@@ -96,10 +96,10 @@ public sealed class CoverCache : IDisposable
         if (string.IsNullOrWhiteSpace(urlStr)) return string.Empty;
         try
         {
-            if (urlStr.Contains("/img?u="))
+            if (urlStr.Contains("/img?u=") || urlStr.Contains("/img.jpg?u="))
             {
-                int idx = urlStr.IndexOf("/img?u=");
-                string param = urlStr.Substring(idx + 7);
+                int idx = urlStr.IndexOf("?u=", StringComparison.Ordinal);
+                string param = urlStr.Substring(idx + 3);
                 int amp = param.IndexOf('&');
                 if (amp != -1) param = param.Substring(0, amp);
                 return Uri.UnescapeDataString(param);
@@ -122,7 +122,7 @@ public sealed class CoverCache : IDisposable
         if (string.IsNullOrWhiteSpace(urlStr)) return string.Empty;
         string lower = urlStr.ToLowerInvariant();
 
-        if (urlStr.Contains("/img?u="))
+        if (urlStr.Contains("/img?u=") || urlStr.Contains("/img.jpg?u="))
         {
             if (urlStr.Contains("notka.duckdns.org"))
             {
