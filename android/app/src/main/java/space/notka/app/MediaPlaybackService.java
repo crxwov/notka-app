@@ -5,8 +5,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -31,6 +33,16 @@ public class MediaPlaybackService extends Service {
     private static final String TAG = "NotkaPlaybackService";
     private static final String CHANNEL_ID = "notka_playback_channel";
     private static final int NOTIFICATION_ID = 4242;
+
+    // Pause before a headset route falls back to the speaker. Never toggle on reconnect.
+    private final BroadcastReceiver noisyReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
+                handleMediaAction(ACTION_PAUSE);
+            }
+        }
+    };
 
     public static final String ACTION_UPDATE_TRACK = "space.notka.app.UPDATE_TRACK";
     public static final String ACTION_UPDATE_STATE = "space.notka.app.UPDATE_STATE";
@@ -118,6 +130,7 @@ public class MediaPlaybackService extends Service {
         super.onCreate();
         createNotificationChannel();
         initMediaSession();
+        registerReceiver(noisyReceiver, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
         initPowerLocks();
     }
 
@@ -411,6 +424,7 @@ public class MediaPlaybackService extends Service {
 
     @Override
     public void onDestroy() {
+        unregisterReceiver(noisyReceiver);
         artworkRequestId++;
         updateLocks(false);
         if (mediaSession != null) {
