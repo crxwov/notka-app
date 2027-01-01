@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="88" viewBox="0 0 320 88" role="img" aria-labelledby="title desc">
+  <title id="title">архитектура и сборка</title>
+  <desc id="desc">документация по архитектуре клиентов и сборке</desc>
+  <rect x="1" y="1" width="318" height="86" rx="14" fill="#17171a" stroke="#36363e"/>
+  <g fill="#52525e" opacity="0.45">
+    <circle cx="294" cy="13" r="1.1"/><circle cx="301" cy="13" r="1.1"/><circle cx="308" cy="13" r="1.1"/>
+    <circle cx="301" cy="20" r="1.1"/><circle cx="308" cy="20" r="1.1"/>
+  </g>
+  <rect x="20" y="27" width="34" height="34" rx="9" fill="#23232a" stroke="#36363e"/>
+  <path d="M31 36h12M31 44h12M31 52h8" fill="none" stroke="#c8c8d4" stroke-width="1.5" stroke-linecap="round"/>
+  <g font-family="Segoe UI,Arial,sans-serif">
+    <text x="66" y="39" fill="#f3f3f7" font-size="16" font-weight="600">архитектура и сборка</text>
+    <text x="66" y="59" fill="#9c9ca8" font-size="12.5">docs/ARCHITECTURE.md · клиенты</text>
+  </g>
+  <path d="M294 44h10m-4-4 4 4-4 4" fill="none" stroke="#8f8f9c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

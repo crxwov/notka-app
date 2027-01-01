@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="112" viewBox="0 0 320 112" role="img" aria-labelledby="title desc">
+  <title id="title">трей и автообновление</title>
+  <desc id="desc">тёмное меню трея, фоновое воспроизведение и встроенное обновление</desc>
+  <rect x="1" y="1" width="318" height="110" rx="14" fill="#17171a" stroke="#36363e"/>
+  <g fill="#52525e" opacity="0.45">
+    <circle cx="294" cy="13" r="1.1"/><circle cx="301" cy="13" r="1.1"/><circle cx="308" cy="13" r="1.1"/>
+    <circle cx="301" cy="20" r="1.1"/><circle cx="308" cy="20" r="1.1"/>
+    <circle cx="308" cy="27" r="1.1"/>
+  </g>
+  <rect x="20" y="20" width="34" height="34" rx="9" fill="#23232a" stroke="#36363e"/>
+  <path d="M37 29v10m-4-4 4 4 4-4M30 43h14" fill="none" stroke="#c8c8d4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Segoe UI,Arial,sans-serif">
+    <text x="66" y="34" fill="#f3f3f7" font-size="16" font-weight="600">трей и обновления</text>
+    <text x="66" y="52" fill="#8f8f9c" font-size="11.5">dark menu · background · updater</text>
+    <text x="20" y="79" fill="#c0c0cc" font-size="12.5">тёмное меню трея, музыка в фоне и</text>
+    <text x="20" y="96" fill="#c0c0cc" font-size="12.5">проверка обновлений внутри клиента.</text>
+  </g>
+</svg>

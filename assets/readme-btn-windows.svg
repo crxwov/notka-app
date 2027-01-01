@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="64" viewBox="0 0 260 64" role="img" aria-labelledby="title desc">
+  <title id="title">скачать для windows</title>
+  <desc id="desc">скачать для windows · msi</desc>
+  <rect x="1" y="1" width="258" height="62" rx="14" fill="#17171a" stroke="#36363e"/>
+  <g fill="#52525e" opacity="0.45">
+    <circle cx="240" cy="11" r="1.1"/><circle cx="247" cy="11" r="1.1"/>
+    <circle cx="247" cy="18" r="1.1"/>
+  </g>
+  <g font-family="Segoe UI,Arial,sans-serif">
+    <text x="20" y="28" fill="#f3f3f7" font-size="15.5" font-weight="600">скачать для windows</text>
+    <text x="20" y="47" fill="#9c9ca8" font-size="12">windows 10/11 x64 · msi</text>
+  </g>
+  <rect x="208" y="16" width="32" height="32" rx="9" fill="#23232a" stroke="#36363e"/>
+  <path d="M224 24v12m-4.5-4.5 4.5 4.5 4.5-4.5" fill="none" stroke="#e2e2ea" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
